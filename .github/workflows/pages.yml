@@ -20,7 +20,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The image is built in an emulated guest: about 20 minutes on a hosted runner, and
+    # 15 to 20 more the first time, when mkfs.erofs is compiled in it.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -28,8 +30,20 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # mkfs.erofs as the build compiled it in the guest (arm64 binaries, whatever the runner is).
+      - id: tools
+        uses: actions/cache/restore@v6
+        with:
+          path: image/.work/tools
+          key: erofs-tools-${{ hashFiles('image/build.mjs', 'package-lock.json') }}
       # Downloads agentgateway, Alpine and its packages; packs the image inside a guest.
       - run: npm run image
+      # Saved even when a later part of the build failed, so the next run does not compile again.
+      - if: always() && steps.tools.outputs.cache-hit != 'true' && hashFiles('image/.work/tools/mkfs.erofs') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: image/.work/tools
+          key: ${{ steps.tools.outputs.cache-primary-key }}
       - run: npm run image:smoke
       # Copies the kernel SDK and the image into web/public.
       - run: npm run sync
