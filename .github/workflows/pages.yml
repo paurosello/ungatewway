@@ -30,21 +30,37 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The built image, reused until guest/, the build script or the npm packages change:
+      # a push that only touches the page deploys in a few minutes. A reused image keeps
+      # the Alpine packages of the day it was built.
+      - id: image
+        uses: actions/cache/restore@v6
+        with:
+          path: image/out
+          key: image-${{ hashFiles('guest/**', 'image/build.mjs', 'package-lock.json') }}
       # mkfs.erofs as the build compiled it in the guest (arm64 binaries, whatever the runner is).
       - id: tools
+        if: steps.image.outputs.cache-hit != 'true'
         uses: actions/cache/restore@v6
         with:
           path: image/.work/tools
           key: erofs-tools-${{ hashFiles('image/build.mjs', 'package-lock.json') }}
       # Downloads agentgateway, Alpine and its packages; packs the image inside a guest.
-      - run: npm run image
+      - if: steps.image.outputs.cache-hit != 'true'
+        run: npm run image
       # Saved even when a later part of the build failed, so the next run does not compile again.
-      - if: always() && steps.tools.outputs.cache-hit != 'true' && hashFiles('image/.work/tools/mkfs.erofs') != ''
+      - if: always() && steps.image.outputs.cache-hit != 'true' && steps.tools.outputs.cache-hit != 'true' && hashFiles('image/.work/tools/mkfs.erofs') != ''
         uses: actions/cache/save@v6
         with:
           path: image/.work/tools
           key: ${{ steps.tools.outputs.cache-primary-key }}
       - run: npm run image:smoke
+      # Only an image that passed its smoke test is kept.
+      - if: steps.image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: image/out
+          key: ${{ steps.image.outputs.cache-primary-key }}
       # Copies the kernel SDK and the image into web/public.
       - run: npm run sync
       - uses: actions/configure-pages@v6
