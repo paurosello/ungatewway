@@ -61,6 +61,8 @@ code { font: 0.9em var(--mono); }
 .status[data-state="ready"]::before { background: var(--ok); }
 .status[data-state="error"] { color: var(--err); white-space: normal; }
 .status[data-state="error"]::before { background: var(--err); }
+.repo { font-size: 13px; font-weight: 550; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.repo:hover { color: var(--accent); }
 @keyframes pulse { 50% { opacity: 0.3; } }
 
 /* ---------- views: stacked; an inactive one stays laid out (the frame needs a size
@@ -155,6 +157,8 @@ button:disabled, .button[aria-disabled="true"] { opacity: 0.5; cursor: default; 
 .local { margin: 0; padding: 0; list-style: none; max-width: 46em; }
 .local li { position: relative; padding: 7px 0 7px 22px; }
 .local li::before { content: ""; position: absolute; left: 2px; top: 1.05em; width: 9px; height: 2px; background: var(--accent); }
+.source { margin: 56px 0 0; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.source a { color: var(--accent); }
 
 @media (max-width: 900px) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; }
