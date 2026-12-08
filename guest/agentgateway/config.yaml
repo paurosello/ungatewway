@@ -1,0 +1,65 @@
+# agentgateway v1.8.1 standalone config for the offline playground.
+# OpenAI-compatible LLM listener on 127.0.0.1:4000; mock-gpt and every other model name
+# are routed to mockllm (127.0.0.1:4010) and rewritten to mock-gpt.
+# MCP listener on 4001 (http://127.0.0.1:4001/mcp): two stdio servers from
+# /opt/playground/mcp, federated; tools are named <target>_<tool>.
+# LLM requests are recorded in a SQLite file under /tmp/playground (start.sh creates the
+# directory; in the guest it is RAM-backed and gone on reboot). The admin UI's Logs and
+# Analytics pages read it. MCP calls are not stored there: they show in the gateway's
+# log and in its metrics (port 15020, /metrics).
+#
+# start.sh does not run this file but a copy under /tmp/playground, in which
+# http://localhost:8787 below is replaced by the origin of the web page that shows the
+# admin UI (start.sh's PLAYGROUND_ORIGIN). No dollar sign in this file, comments included:
+# agentgateway reads one as an environment variable and fails if it is not set.
+# The admin UI's playgrounds only enable themselves when
+# their own origin is named in these CORS policies, and the copy is writable, so changes
+# made in the admin UI are saved (until the guest restarts).
+# start.sh also sets IPV6_ENABLED=false (the guest has no IPv6) and SESSION_KEY (so no
+# config.session.key file is needed).
+config:
+  logging:
+    database:
+      url: "sqlite:///tmp/playground/logs.db"
+mcp:
+  port: 4001
+  # For the admin UI's Tool Playground: a browser MCP client has to read the
+  # Mcp-Session-Id response header to keep its session.
+  policies:
+    cors:
+      allowOrigins: ["http://localhost:8787"]
+      allowMethods: ["GET", "POST", "DELETE"]
+      allowHeaders: ["*"]
+      exposeHeaders: ["Mcp-Session-Id"]
+  targets:
+  - name: calculator
+    stdio:
+      cmd: node
+      args: ["/opt/playground/mcp/calculator.mjs"]
+  - name: guest
+    stdio:
+      cmd: node
+      args: ["/opt/playground/mcp/guest-info.mjs"]
+llm:
+  port: 4000
+  # For the admin UI's Chat Playground.
+  policies:
+    cors:
+      allowOrigins: ["http://localhost:8787"]
+      allowMethods: ["GET", "POST"]
+      allowHeaders: ["*"]
+  models:
+  # Named, and first: the admin UI's Chat Playground selects it and can send at once.
+  - name: mock-gpt
+    provider: openAI
+    params:
+      model: mock-gpt
+      apiKey: mock-key
+      baseUrl: "http://127.0.0.1:4010/v1"
+  # Every other model name is answered by mockllm too.
+  - name: "*"
+    provider: openAI
+    params:
+      model: mock-gpt
+      apiKey: mock-key
+      baseUrl: "http://127.0.0.1:4010/v1"

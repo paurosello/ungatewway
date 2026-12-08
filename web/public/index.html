@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>agentgateway in a browser tab</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="bar">
+    <p class="brand">agentgateway <span>in a browser tab</span></p>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button type="button" role="tab" id="tab-home" aria-controls="view-home" aria-selected="true">About</button>
+      <button type="button" role="tab" id="tab-gateway" aria-controls="view-gateway" aria-selected="false">Gateway</button>
+    </nav>
+    <div id="status" class="status" data-state="loading">Loading…</div>
+  </header>
+
+  <main class="views">
+    <section id="view-home" class="view home" role="tabpanel" aria-labelledby="tab-home">
+      <div class="page">
+
+        <div class="hero">
+          <div class="hero-text">
+            <p class="eyebrow">No backend · no API key · no real model</p>
+            <h1>agentgateway, booted inside this browser tab</h1>
+            <p class="lead">
+              This page downloads a Linux kernel compiled to WebAssembly and a small Alpine Linux image,
+              boots it in this tab, and starts agentgateway in it with a mock model and two MCP servers behind it.
+              Every chat message and tool call you send from the gateway's playgrounds is answered here, in the tab.
+            </p>
+            <div class="actions">
+              <button type="button" class="primary" data-open="/ui/llm/playground" disabled>Open the Chat Playground</button>
+              <button type="button" data-open="/ui/mcp/playground" disabled>Open the Tool Playground</button>
+            </div>
+          </div>
+
+          <div class="boot" aria-label="Boot log">
+            <p class="boot-title"><span>boot log</span><span id="boot-mode"></span></p>
+            <ol id="steps" class="steps">
+              <li id="step-sdk" data-state="pending"><span class="step-name">Kernel SDK loaded</span><span class="step-info"></span></li>
+              <li id="step-kernel" data-state="pending"><span class="step-name">Kernel downloaded and compiled</span><span class="step-info"></span></li>
+              <li id="step-linux" data-state="pending"><span class="step-name">Linux started</span><span class="step-info"></span></li>
+              <li id="step-gateway" data-state="pending"><span class="step-name">mockllm and agentgateway started</span><span class="step-info"></span></li>
+              <li id="step-proxy" data-state="pending"><span class="step-name">Admin UI reachable from the page</span><span class="step-info"></span></li>
+            </ol>
+            <div id="progress" class="progress" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-state="running">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <p id="progress-text" class="progress-text">Starting…</p>
+            <p id="facts" class="facts"></p>
+          </div>
+        </div>
+
+        <div id="home-problems" class="problems" hidden>
+          <p><b>This browser cannot run the guest.</b></p>
+          <ul id="home-problems-list"></ul>
+          <p>It needs JavaScript Promise Integration (JSPI): Chrome or Edge 137+, Firefox 153+, Safari 27+.</p>
+        </div>
+
+        <section aria-labelledby="h-try">
+          <h2 id="h-try">Try it</h2>
+          <ol class="try">
+            <li>
+              <h3>Send a chat message</h3>
+              <p>
+                The Chat Playground posts to the gateway's OpenAI-compatible listener on port 4000.
+                The gateway routes every model name to mockllm, which streams back a reply that repeats what you said.
+              </p>
+              <button type="button" data-open="/ui/llm/playground" disabled>Chat Playground</button>
+            </li>
+            <li>
+              <h3>Call an MCP tool</h3>
+              <p>
+                In the Tool Playground, press Initialize, pick a tool and call it. The gateway's MCP listener on port 4001
+                federates two stdio servers: <code>calculator</code> (add, multiply) and <code>guest</code> (kernel and memory of the guest).
+              </p>
+              <button type="button" data-open="/ui/mcp/playground" disabled>Tool Playground</button>
+            </li>
+            <li>
+              <h3>See what the gateway recorded</h3>
+              <p>
+                Every chat request is stored in a SQLite file inside the guest: Logs shows each request and response,
+                Analytics the calls and tokens over time. MCP calls are counted in the gateway's Prometheus metrics.
+              </p>
+              <div class="actions">
+                <button type="button" data-open="/ui/llm/logs" disabled>Logs</button>
+                <button type="button" data-open="/ui/llm/analytics" disabled>Analytics</button>
+                <a id="metrics-link" class="button" target="_blank" rel="noopener" aria-disabled="true">Metrics</a>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section aria-labelledby="h-map">
+          <h2 id="h-map">What runs where</h2>
+          <div class="map">
+            <p class="map-cap">This browser tab</p>
+            <div class="map-cols">
+              <div class="map-page">
+                <p class="map-cap">Page</p>
+                <div class="box"><b>This page</b><span>boots the guest and reports its state</span></div>
+                <div class="box"><b>Gateway view</b><span>the gateway's admin UI in a frame</span></div>
+                <div class="box"><b>Service worker</b><span>answers the frame's requests from the guest</span></div>
+              </div>
+              <p class="map-link"><span>virtual sockets</span></p>
+              <div class="map-guest">
+                <p class="map-cap">Linux guest · WebAssembly · no network device</p>
+                <div class="box gw">
+                  <b>agentgateway 1.8.1</b>
+                  <ul class="routes">
+                    <li><code>:4000</code><span>LLM listener</span><i aria-hidden="true">→</i><span>mockllm <code>:4010</code></span></li>
+                    <li><code>:4001</code><span>MCP listener</span><i aria-hidden="true">→</i><span>calculator, guest (stdio)</span></li>
+                    <li><code>:15000</code><span>admin UI</span><i aria-hidden="true">→</i><span>request log (SQLite)</span></li>
+                    <li><code>:15020</code><span>metrics</span><i aria-hidden="true"></i><span></span></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="h-tech">
+          <h2 id="h-tech">The tech behind it</h2>
+          <dl class="tech">
+            <div>
+              <dt>unkernel</dt>
+              <dd>Linux 7 built as one WebAssembly module. The kernel is compiled code, not emulated. User programs are
+                unmodified arm64 Linux binaries, run by an emulator inside the kernel that compiles hot code to WebAssembly.</dd>
+            </div>
+            <div>
+              <dt>The image</dt>
+              <dd>Alpine Linux with Node.js, as a compressed read-only EROFS file. The kernel reads it with HTTP Range
+                requests, so only the blocks it uses are downloaded.</dd>
+            </div>
+            <div>
+              <dt>agentgateway</dt>
+              <dd>The linux-arm64 release binary, unchanged. Its config has an LLM listener, an MCP listener,
+                request logging to SQLite and the CORS policies its playgrounds ask for.</dd>
+            </div>
+            <div>
+              <dt>mockllm</dt>
+              <dd>A Node.js server without dependencies that speaks the OpenAI chat completions API, streaming
+                included, and answers with an echo.</dd>
+            </div>
+            <div>
+              <dt>MCP servers</dt>
+              <dd>Two small stdio servers written for this page. agentgateway starts them and serves their
+                tools over streamable HTTP.</dd>
+            </div>
+            <div>
+              <dt>Service worker</dt>
+              <dd>The page reaches the guest's loopback ports through a virtual socket. A service worker uses it
+                to serve the admin UI to the frame, and to send the playgrounds' calls to <code>localhost:4000</code>
+                and <code>:4001</code> into the guest and not to your machine.</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section aria-labelledby="h-local">
+          <h2 id="h-local">Everything runs in your browser</h2>
+          <ul class="local">
+            <li>The web server only hands out static files. It never sees a prompt, a tool call or a log line.</li>
+            <li>The guest has no network device, so nothing inside it can reach the internet.</li>
+            <li>The guest lives in this tab's memory. Reload the page and the request log, the MCP sessions and any
+              config change you saved in the admin UI are gone. The browser keeps only what the admin UI stores
+              itself: the playgrounds' last form values.</li>
+            <li>It needs a browser with JavaScript Promise Integration (JSPI): Chrome or Edge 137+, Firefox 153+, Safari 27+.</li>
+          </ul>
+        </section>
+
+      </div>
+    </section>
+
+    <section id="view-gateway" class="view" role="tabpanel" aria-labelledby="tab-gateway" inert>
+      <div class="frame">
+        <iframe id="admin-frame" title="agentgateway admin UI" hidden></iframe>
+        <p id="admin-msg" class="frame-msg">Waits for the gateway…</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

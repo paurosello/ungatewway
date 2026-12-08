@@ -1,0 +1,25 @@
+{
+  "name": "ungatewway",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "image": "node image/build.mjs",
+    "image:smoke": "node image/smoke.mjs",
+    "sync": "node web/sync-assets.mjs",
+    "serve": "node web/serve.mjs",
+    "smoke": "node web/test/smoke.mjs",
+    "smoke:proxy": "node web/test/proxy.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "private": true,
+  "dependencies": {
+    "unkernel": "0.3.0-261207-8a09fc1"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
+  }
+}

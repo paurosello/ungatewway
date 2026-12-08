@@ -1,0 +1,5 @@
+node_modules/
+vendor/
+guest/.work/
+image/.work/
+image/out/
